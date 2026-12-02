@@ -1,0 +1,44 @@
+name: Deploy staging
+
+on:
+  push:
+    branches: [website]
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: staging
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Prepare staging metadata
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          page = Path("dist/index.html")
+          html = page.read_text()
+          staging_url = os.environ["PAGES_URL"].rstrip("/")
+          html = html.replace("https://venetian-hue.nishant-kaku.chatgpt.site", staging_url)
+          html = html.replace("</head>", '<meta name="robots" content="noindex">\n</head>')
+          page.write_text(html)
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        id: deployment
